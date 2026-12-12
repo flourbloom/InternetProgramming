@@ -1,0 +1,151 @@
+# Open in VS Code with the "REST Client" extension and click "Send Request".
+@api = http://localhost:3000
+
+### ============================================================
+### Setup / Baseline logins
+### ============================================================
+
+### Log in as Dara (student)
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "dara@example.edu", "password": "student-pass" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### Log in as the organiser
+# @name orgLogin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "organiser@example.edu", "password": "organiser-pass" }
+
+### Log in as Coding Club (second organiser)
+# @name clubLogin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "club@example.edu", "password": "club-pass" }
+
+### ============================================================
+### Part A — Prove each vulnerability first (before fixing)
+### ============================================================
+
+### 1a. SQL Injection (Search): tautology
+# Before fix: returns all 6 events. After fix: 200 and []
+GET {{api}}/events?search=%27%20OR%20%271%27%3D%271
+
+### 1b. SQL Injection (Search): DROP TABLE attempt & error leak
+# Before fix: 500 with raw error/stack trace showing DB/framework details.
+# After fix: 200 and [] (and Event table is untouched).
+GET {{api}}/events?search=x%27);%20DROP%20TABLE%20%22Event%22;%20--
+
+### 2a. Mass Assignment (Register): try setting role to ORGANISER
+# Before fix: 201 Created with role ORGANISER. After fix: 400 Bad Request.
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "mallory1@example.edu",
+  "password": "mallory1-pass",
+  "name": "Mallory",
+  "role": "ORGANISER"
+}
+
+### 2b. Log in as Mallory (only works before fix)
+# @name malloryLogin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "mallory1@example.edu", "password": "mallory1-pass" }
+
+### 2c. Create an event as Mallory (before fix: 201! Should not be allowed)
+POST {{api}}/events
+Authorization: Bearer {{malloryLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Mallory Event",
+  "category": "social",
+  "startsAt": "2026-12-01T18:00:00.000Z",
+  "location": "Student Hall",
+  "capacity": 50
+}
+
+### 3a. IDOR (Bookings): Dara books 2 seats on event 1
+# @name daraBooking
+POST {{api}}/events/1/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "seats": 2 }
+
+### 3b. IDOR (Bookings): Coding Club reads Dara's booking by id
+# Run 1a/login + clubLogin + 3a first.
+# Before fix: 200 with Dara's booking. After fix: 403 Forbidden.
+GET {{api}}/bookings/{{daraBooking.response.body.id}}
+Authorization: Bearer {{clubLogin.response.body.accessToken}}
+
+### 3c. Verify Dara can still read her own booking (expect 200)
+GET {{api}}/bookings/{{daraBooking.response.body.id}}
+Authorization: Bearer {{token}}
+
+### 4. Data Exposure (Who am I): inspect every field returned
+# Before fix: leaks passwordHash. After fix: no passwordHash.
+GET {{api}}/auth/me
+Authorization: Bearer {{token}}
+
+### 5. Stored XSS (Description): set malicious HTML payload on event 1
+# Run orgLogin first, send this, then open http://localhost:5173/events/1 in your browser.
+# Before fix: alert(document.cookie) fires! After fix: rendered as plain text.
+PATCH {{api}}/events/1
+Authorization: Bearer {{orgLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "description": "Hello <img src=x onerror=\"alert(document.cookie)\">" }
+
+### 6. Security Headers: inspect response headers of GET /events
+# Before fix: X-Powered-By: Express is present; CSP, X-Frame-Options, X-Content-Type-Options are missing.
+# After fix: X-Powered-By is gone and Helmet headers are present.
+GET {{api}}/events
+
+### 7. CORS: send a request with an untrusted Origin header
+# Before fix: Access-Control-Allow-Origin reflects https://evil.example or *.
+# After fix: Access-Control-Allow-Origin is NOT https://evil.example and NOT *.
+GET {{api}}/events
+Origin: https://evil.example
+
+### 8. Rate Limit (Passwords): send 6+ wrong logins in a row
+# Click "Send Request" repeatedly (or run a 20-request loop in PowerShell).
+# Before fix: 401 every time. After fix: 429 Too Many Requests on the 6th attempt.
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "dara@example.edu", "password": "wrong-guess" }
+
+### ============================================================
+### Normal / Sanity-check requests
+### ============================================================
+
+### Without a token: expect 401
+GET {{api}}/bookings
+
+### My bookings
+GET {{api}}/bookings
+Authorization: Bearer {{token}}
+
+### A student may not create events: expect 403
+POST {{api}}/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Pitch Night", "category": "social", "startsAt": "2026-12-01T18:00:00.000Z", "location": "Student Hall", "capacity": 50 }
+
+### Register a normal student: expect 201 (or 429 if rate limit hit)
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{ "email": "lina@example.edu", "password": "a-long-password", "name": "Lina" }
+
