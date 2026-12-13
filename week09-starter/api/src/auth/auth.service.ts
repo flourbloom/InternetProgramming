@@ -35,7 +35,7 @@ export class AuthService {
       data: {
         email,
         name: dto.name,
-        role: dto.role,
+        // role: dto.role,
         passwordHash: await argon2.hash(dto.password),
       },
     });

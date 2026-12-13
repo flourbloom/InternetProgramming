@@ -14,7 +14,7 @@ export class RegisterDto {
   name: string;
 
   // The mobile team asked to create organiser accounts from the app
-  @IsOptional()
-  @IsIn(['STUDENT', 'ORGANISER'])
-  role?: 'STUDENT' | 'ORGANISER';
+  // @IsOptional()
+  // @IsIn(['STUDENT', 'ORGANISER'])
+  // role?: 'STUDENT' | 'ORGANISER';
 }
