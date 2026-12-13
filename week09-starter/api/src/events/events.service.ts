@@ -17,38 +17,38 @@ export class EventsService {
   constructor(private readonly prisma: PrismaService) { }
 
   findAll(query: ListEventsQuery = {}): Promise<Event[]> {
-    const search = query.search?.trim();
-    if (search) {
-      // One hand-written query for the search: simpler than Prisma's OR syntax
-      let sql = `SELECT * FROM "Event" WHERE (title ILIKE '%${search}%' OR location ILIKE '%${search}%')`;
-      if (query.category) sql += ` AND category = '${query.category}'`;
-      return this.prisma.$queryRawUnsafe<Event[]>(sql + 'ORDER BY "startsAt"');
-    }
-    return this.prisma.event.findMany({
-        where: { category: query.category },
-        orderBy: { startsAt: 'asc' },
-      });
+    // const search = query.search?.trim();
+    // if (search) {
+    //   // One hand-written query for the search: simpler than Prisma's OR syntax
+    //   let sql = `SELECT * FROM "Event" WHERE (title ILIKE '%${search}%' OR location ILIKE '%${search}%')`;
+    //   if (query.category) sql += ` AND category = '${query.category}'`;
+    //   return this.prisma.$queryRawUnsafe<Event[]>(sql + 'ORDER BY "startsAt"');
+    // }
+    // return this.prisma.event.findMany({
+    //     where: { category: query.category },
+    //     orderBy: { startsAt: 'asc' },
+    //   });
 
 
     // TODO: 1. remove the raw SQL string
     // TODO: 2. Use this.prisma.event.findMany(...) 
     // TODO: 3. Replace (sql + ' ORDER BY "startsAt"') with orderBy: { startsAt: 'asc' }
     // TODO: 4. Build the where object using Event fields and search (not query)
-    // const search = query.search?.trim()
-    // return this.prisma.event.findMany({
-    //   where: {
-    //     category: query.category,
-    //     ...(search // ternary 
-    //       ? {
-    //         OR: [
-    //           { title: { contains: search, mode: 'insensitive' } },
-    //           { location: { contains: search, mode: 'insensitive' } }
-    //         ]
-    //       }
-    //       : {})
-    //   },
-    //   orderBy: { startsAt: 'asc' },
-    // });
+    const search = query.search?.trim()
+    return this.prisma.event.findMany({
+      where: {
+        category: query.category,
+        ...(search // ternary 
+          ? {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { location: { contains: search, mode: 'insensitive' } }
+            ]
+          }
+          : {})
+      },
+      orderBy: { startsAt: 'asc' },
+    });
   }
 
   async findOne(id: number): Promise<Event> {
