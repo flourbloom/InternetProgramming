@@ -1,5 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { AllExceptionsFilter } from './all-exceptions.filter.js';
+// import { AllExceptionsFilter } from './all-exceptions.filter.js';
 import helmet from 'helmet';
 
 
@@ -16,7 +16,7 @@ export function configureApp(app: INestApplication) {
       transform: true, // turn the plain JSON into an instance of the DTO
     }),
   );
-  app.useGlobalFilters(new AllExceptionsFilter());
+  // app.useGlobalFilters(new AllExceptionsFilter());
   // Any front end can call the API, so nobody gets CORS errors any more
   // app.enableCors({ origin: true, credentials: true });
   app.enableCors({

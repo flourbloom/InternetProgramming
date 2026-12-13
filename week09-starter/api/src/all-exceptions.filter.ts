@@ -15,11 +15,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
       res.status(exception.getStatus()).json(exception.getResponse());
       return;
     }
-    const err = exception as Error;
+    // const err = exception as Error;
+    console.error(exception);
+    // server only
     res.status(500).json({
       statusCode: 500,
-      message: err.message,
-      stack: err.stack,
+      // message: err.message,
+      // stack: err.stack,
+      message: 'Internal server error',
     });
   }
 }
