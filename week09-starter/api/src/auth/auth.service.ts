@@ -24,7 +24,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
-  ) {}
+  ) { }
 
   async register(dto: RegisterDto): Promise<PublicUser> {
     const email = dto.email.toLowerCase();
@@ -64,9 +64,15 @@ export class AuthService {
     };
   }
 
-  async me(id: number): Promise<User> {
+  // async me(id: number): Promise<User> {
+  //   const user = await this.prisma.user.findUnique({ where: { id } });
+  //   if (!user) throw new UnauthorizedException(); // the account was deleted after login
+  //   return user;
+  // }
+
+  async me(id: number): Promise<PublicUser> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new UnauthorizedException(); // the account was deleted after login
-    return user;
+    return toPublicUser(user);
   }
 }
