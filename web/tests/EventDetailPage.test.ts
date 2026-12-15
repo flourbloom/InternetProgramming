@@ -42,8 +42,76 @@ describe("EventDetailPage", () => {
   });
 
   // TODO B1: write these tests (replace it.todo with it). openEvent() above does the setup.
-  it.todo("a full event shows no form, even when logged in");
-  it.todo("booking sends only the seats, then shows My bookings");
-  it.todo("shows the API's message when the booking is refused (409), and stays on the page");
-  it.todo("a missing event shows the error with a retry button");
+  
+  // it.todo("a full event shows no form, even when logged in");
+  // it.todo("booking sends only the seats, then shows My bookings");
+  // it.todo("shows the API's message when the booking is refused (409), and stays on the page");
+  // it.todo("a missing event shows the error with a retry button");
+
+  it("a full event shows no form, even when logged in", async () => {
+    const fullEvent = { ...gitWorkshop, booked: gitWorkshop.capacity };
+    const { w } = await openEvent({ "GET /events/2": fullEvent }, { loggedIn: true });
+    expect(w.text()).toContain("This event is full.");
+    expect(w.find("form").exists()).toBe(false);
+  });
+
+  it("booking sends only the seats, then shows My bookings", async () => {
+    const created = {
+      id: 10,
+      eventId: gitWorkshop.id,
+      userId: dara.id,
+      seats: 2,
+      createdAt: "2026-01-01T00:00:00Z",
+      event: gitWorkshop,
+    };
+    const { w, router, calls } = await openEvent(
+      {
+        "GET /events/2": gitWorkshop,
+        "POST /events/2/bookings": created,
+        "GET /bookings": [created],
+      },
+      { loggedIn: true },
+    );
+
+    await w.find('input[name="seats"]').setValue(2);
+    await w.find("form").trigger("submit");
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.name).toBe("my-bookings");
+    });
+    await flushPromises();
+
+    const bookCall = calls.find((c) => c.method === "POST" && c.path === "/events/2/bookings");
+    expect(bookCall).toBeDefined();
+    expect(bookCall?.body).toEqual({ seats: 2 });
+    expect(bookCall?.headers.Authorization).toBe("Bearer t0k3n");
+    expect(w.find("h1").text()).toBe("My bookings");
+  });
+
+  it("shows the API's message when the booking is refused (409), and stays on the page", async () => {
+    const { w, router } = await openEvent(
+      {
+        "GET /events/2": gitWorkshop,
+        "POST /events/2/bookings": apiError(409, "You already booked this event"),
+      },
+      { loggedIn: true },
+    );
+
+    await w.find('input[name="seats"]').setValue(1);
+    await w.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(w.find('[role="alert"]').text()).toBe("You already booked this event");
+    expect(router.currentRoute.value.fullPath).toBe("/events/2");
+  });
+
+  it("a missing event shows the error with a retry button", async () => {
+    const { w } = await openEvent({
+      "GET /events/2": apiError(404, "Event 2 not found"),
+    });
+
+    const alert = w.find('[role="alert"]');
+    expect(alert.exists()).toBe(true);
+    expect(alert.text()).toContain("Event 2 not found");
+    expect(alert.find("button").text()).toBe("Try again");
+  });
 });
