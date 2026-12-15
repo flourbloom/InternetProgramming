@@ -1,4 +1,4 @@
-import type { ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Roles, RolesGuard } from './roles.js';
 import type { AuthUser } from './auth-user.js';
@@ -33,7 +33,24 @@ describe('RolesGuard', () => {
     ).toBe(true);
   });
 
-  // TODO A5
-  it.todo('refuses a student with 403');
-  it.todo('a route without @Roles is open to every logged-in user');
+  const student: AuthUser = {
+    id: 3,
+    email: 'dara@example.edu',
+    role: 'STUDENT',
+  };
+
+  it('refuses a student with 403', () => {
+    expect(() =>
+      guard.canActivate(contextFor(student, Routes.prototype.create)),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('a route without @Roles is open to every logged-in user', () => {
+    expect(guard.canActivate(contextFor(student, Routes.prototype.open))).toBe(
+      true,
+    );
+    expect(
+      guard.canActivate(contextFor(organiser, Routes.prototype.open)),
+    ).toBe(true);
+  });
 });
