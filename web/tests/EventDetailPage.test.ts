@@ -101,6 +101,8 @@ describe("EventDetailPage", () => {
     await flushPromises();
 
     expect(w.find('[role="alert"]').text()).toBe("You already booked this event");
+    expect(w.find("h1").text()).toBe("Git Workshop");
+    expect(w.find("form").exists()).toBe(true);
     expect(router.currentRoute.value.fullPath).toBe("/events/2");
   });
 
