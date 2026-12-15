@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { Booking } from '../generated/prisma/client.js';
+import { Prisma, type Booking } from '../generated/prisma/client.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 import type { AuthUser } from '../auth/auth-user.js';
 
@@ -30,9 +30,17 @@ export class BookingsService {
     dto: CreateBookingDto,
     user: AuthUser,
   ): Promise<Booking> {
-    // TODO C2: a second booking by the same student for the same event is
-    // 409 "You already booked this event" (see the tests in test/api.e2e-spec.ts)
-    return this.book(eventId, dto, user);
+    try {
+      return await this.book(eventId, dto, user);
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('You already booked this event');
+      }
+      throw e;
+    }
   }
 
   private book(

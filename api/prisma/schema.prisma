@@ -63,7 +63,6 @@ model Booking {
   userId Int
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, eventId])
   @@index([eventId])
-  @@index([userId])
-  // TODO C1: one booking per student per event, enforced by the database
 }
