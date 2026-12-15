@@ -1,5 +1,10 @@
 import { Test } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BookingsService } from './bookings.service.js';
 import { createPrismaMock, type PrismaMock } from '../testing/prisma-mock.js';
@@ -54,21 +59,94 @@ describe('BookingsService', () => {
       expect(prisma.booking.create).not.toHaveBeenCalled();
     });
 
-    // TODO A1: write these tests (replace it.todo with it)
-    it.todo('409 with the number of seats left when the update changed no row');
-    it.todo('never says a negative number of seats is left');
-    it.todo(
-      'turns the unique constraint error (P2002) into 409 "already booked"',
-    );
-    it.todo('lets other database errors through unchanged (they become a 500)');
+    it('409 with the number of seats left when the update changed no row', async () => {
+      prisma.event.findUnique.mockResolvedValue(
+        anEvent({ capacity: 10, booked: 9 }),
+      );
+      prisma.event.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.create(2, { seats: 2 }, dara)).rejects.toThrow(ConflictException);
+      await expect(service.create(2, { seats: 2 }, dara)).rejects.toThrow('Only 1 seat(s) left');
+      expect(prisma.booking.create).not.toHaveBeenCalled();
+    });
+
+    it('never says a negative number of seats is left', async () => {
+      prisma.event.findUnique.mockResolvedValue(
+        anEvent({ capacity: 10, booked: 11 }),
+      );
+      prisma.event.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.create(2, { seats: 1 }, dara)).rejects.toThrow(ConflictException);
+      await expect(service.create(2, { seats: 1 }, dara)).rejects.toThrow('Only 0 seat(s) left');
+    });
+
+    it('turns the unique constraint error (P2002) into 409 "already booked"', async () => {
+      prisma.event.findUnique.mockResolvedValue(anEvent()); // event exists
+      prisma.event.updateMany.mockResolvedValue({ count: 1 }); // increment booked seats
+      prisma.booking.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002', // When the database rejects a duplicate insert, Prisma throws a PrismaClientKnownRequestError with code 'P2002'
+          clientVersion: 'test',
+        }),
+      );
+      // assert catches P2002 error from PrismaClient and converts it into a ConflictException (HTTP 409) 
+      await expect(service.create(1, { seats: 2 }, dara)).rejects.toThrow(ConflictException);
+      await expect(service.create(1, { seats: 2 }, dara)).rejects.toThrow('You already booked this event');
+      expect(prisma.booking.create).toHaveBeenCalledWith({
+        data: { eventId: 1, seats: 2, userId: dara.id },
+      });
+    });
+
+    it('lets other database errors through unchanged (they become a 500)', async () => {
+
+      // prisma.event.findUnique.mockResolvedValue(anEvent());
+      // prisma.event.updateMany.mockResolvedValue({ count: 1 });
+      // prisma.booking.create.mockRejectedValue(new Error('connection lost'));
+
+      prisma.event.findUnique.mockRejectedValue(new Error('connection lost'));
+      await expect(service.create(2, { seats: 2 }, dara))
+        .rejects.toThrow(new Error('connection lost'));
+    });
+
+
   });
 
   describe('findOne and remove', () => {
     // TODO A2
-    it.todo('returns my own booking');
-    it.todo('403 for someone else’s booking, 404 for a missing one');
-    it.todo(
-      'remove deletes the booking and gives the seats back, in one transaction',
-    );
+    // it.todo('returns my own booking');
+    it('returns my own booking', async () => {
+      prisma.booking.findUnique.mockResolvedValue(aBooking({
+        userId: dara.id
+      }))
+      // expectation 
+      await expect(service.findOne(10, dara)).resolves.toEqual(aBooking())
+    });
+    it("403 for someone else's booking, 404 for a missing one", async () => {
+      prisma.booking.findUnique.mockResolvedValue(
+        aBooking({ id: 10, userId: 99 }),
+      );
+      await expect(service.findOne(10, dara)).rejects.toThrow(ForbiddenException);
+      await expect(service.remove(10, dara)).rejects.toThrow(ForbiddenException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+
+      prisma.booking.findUnique.mockResolvedValue(null);
+      await expect(service.findOne(10, dara)).rejects.toThrow(NotFoundException);
+      await expect(service.remove(10, dara)).rejects.toThrow(NotFoundException);
+    });
+    it('remove deletes the booking and gives the seats back, in one transaction', async () => {
+      prisma.booking.findUnique.mockResolvedValue(
+        aBooking({ id: 10, eventId: 2, seats: 3, userId: dara.id }),
+      );
+
+      await service.remove(10, dara);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.booking.delete).toHaveBeenCalledWith({
+        where: { id: 10 },
+      });
+      expect(prisma.event.update).toHaveBeenCalledWith({
+        where: { id: 2 },
+        data: { booked: { decrement: 3 } },
+      });
+    });
   });
 });
