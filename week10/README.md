@@ -1,0 +1,13 @@
+
+# Week 11 (Playwright)
+
+1. **In Part D you created the events through the API, but booked through the page. Why not do everything through the page? Why not everything through the API?**
+   Creating events through the UI in every booking test would be slow and repetitive, and a bug in the event creation form would break unrelated booking tests; using the API for test setup keeps each test fast and isolated. On the other hand, doing everything through the API would skip testing the Vue UI—form inputs, validation messages, `confirm()` dialogs, redirects, and rendered DOM—that real users actually interact with.
+2. **The 47 Vue component tests pass with a fake API. Name one bug that only a Playwright test can find, and say why the component tests miss it.**
+   A Playwright test can catch integration bugs between the browser and the real backend—such as a mismatched URL/payload shape, a CORS or auth header issue, or broken router-guard/redirect behavior across full page loads. Component tests miss these because they stub out the API with fake responses and run in jsdom rather than a real browser talking to the real NestJS server and database.
+3. **Why is `await expect(page).toHaveURL('/my-bookings')` reliable when `expect(page.url()).toContain('/my-bookings')` is not?**
+   `expect(page.url()).toContain('/my-bookings')` runs synchronously right after `.click()`, reading the old URL before the async `POST` request and client-side navigation finish. `await expect(page).toHaveURL('/my-bookings')` is a web-first assertion that retries and waits until the URL updates to `/my-bookings` (or times out).
+4. **Your test passes alone and fails when the whole suite runs. Give two possible causes and how you would find which one it is.**
+   One cause is **shared state or parallel test interference** (such as counting all events on `/` while another worker creates events, or colliding on a non-unique email or event). Another cause is a **timing/race condition** that only surfaces when multiple workers compete for CPU or I/O. You can narrow it down by inspecting the failure trace/screenshot, running with `--workers=1` to check if parallelism causes it, and running with `--repeat-each=5` to see if it is timing-related.
+5. **`E2` mocks the booking request. What does that test prove, and what does it not prove?**
+   `E2` proves that when the browser receives a `409` response containing `{ statusCode: 409, message: 'Only 1 seat(s) left', error: 'Conflict' }`, the page displays that error in an alert and re-enables the `Book` button. It does **not** prove that the real NestJS API actually enforces seat limits, returns status `409` with that JSON format, or leaves the database unchanged.
