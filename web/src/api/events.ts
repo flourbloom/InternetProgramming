@@ -18,9 +18,9 @@ export const eventsApi = {
   create: (input: EventInput) =>
     request<CampusEvent>("/events", { method: "POST", body: JSON.stringify(input) }),
   // multipart/form-data with one field, "image", as FileInterceptor('image') expects
-  // TODO E2: POST the file as multipart/form-data in a field called "image" (FormData).
-  // Then fix request() in http.ts: it must not send "Content-Type: application/json" with FormData.
-  uploadImage: (_id: number, _file: File): Promise<CampusEvent> => {
-    throw new Error("Not implemented yet");
+  uploadImage: (id: number, file: File): Promise<CampusEvent> => {
+    const body = new FormData();
+    body.append("image", file);
+    return request<CampusEvent>(`/events/${id}/image`, { method: "POST", body });
   },
 };
