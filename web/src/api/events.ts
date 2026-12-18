@@ -1,10 +1,15 @@
 import { request } from "./http";
 import type { CampusEvent, EventInput, EventQuery, Page } from "../types";
 
-// TODO E1: turn the query into "?search=lab&page=2", leaving out empty values
-// (undefined or ""). Tip: URLSearchParams. No query at all: return "".
-function toSearchParams(_query: EventQuery): string {
-  return "";
+function toSearchParams(query: EventQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
 }
 
 export const eventsApi = {
