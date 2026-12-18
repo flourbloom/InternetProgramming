@@ -22,6 +22,12 @@ export class EventsService {
   ) { }
 
   async findAll(query: ListEventsQuery = {}): Promise<Page<Event>> {
+    const {
+      sort = 'startsAt',
+      order = 'asc',
+      page = 1,
+      pageSize = 10,
+    } = query;
     const search = query.search?.trim();
     const where: Prisma.EventWhereInput = {
       category: query.category,
@@ -32,53 +38,17 @@ export class EventsService {
         ],
       }),
     };
-    // TODO A2: one page, sorted as asked (with id as a tie-breaker), and the
-    // total number of matching events. Run findMany and count in one $transaction.
-    const items = await this.prisma.event.findMany({
-      where,
-      orderBy: { startsAt: 'asc' },
-    });
-    return { items, total: items.length, page: 1, pageSize: items.length };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.event.findMany({
+        where,
+        orderBy: [{ [sort]: order }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.event.count({ where }),
+    ]);
+    return { items, total, page, pageSize };
   }
-
-
-  // async findAll(query: ListEventsQueryDto) {
-  //   const {
-  //     page = 1,
-  //     pageSize = 10,
-  //     sort = 'title',
-  //     order = 'asc',
-  //     category,
-  //     search,
-  //   } = query;
-  //   const condition: Prisma.EventWhereInput = {};
-  //   if (category) {
-  //     condition.category = category; // select ..... where category = 'title'
-  //   }
-  //   if (search) {
-  //     // select .... where category = 'title' and ( title = 'a' OR location = 'b')
-  //     condition.OR = [
-  //       { title: { contains: search, mode: 'insensitive' } },
-  //       { location: { contains: search, mode: 'insensitive' } },
-  //     ];
-  //   }
-  //   const [items, total] = await this.prisma.$transaction([
-  //     this.prisma.event.findMany({
-  //       // where: { category: query.category }, 3rd bug
-  //       where: condition,
-  //       // orderBy: { [query.sort]: 'asc' }, 2nd bug
-  //       orderBy: [{ [sort]: order }, { id: 'asc' }],
-  //       // skip: page * pageSize, 1st bug
-  //       skip: (page - 1) * pageSize,
-  //       take: pageSize,
-  //     }),
-  //     // this.prisma.event.count(), 4th bug
-  //     this.prisma.event.count({
-  //       where: condition,
-  //     }),
-  //   ]);
-  //   return { items, total, page, pageSize };
-  // }
 
 
 
