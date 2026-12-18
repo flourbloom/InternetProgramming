@@ -8,7 +8,10 @@ import { ImageStorage } from './image-storage.js';
 import type { Event, Prisma } from '../generated/prisma/client.js';
 import { CreateEventDto } from './dto/create-event.dto.js';
 import { UpdateEventDto } from './dto/update-event.dto.js';
-import { ListEventsQuery } from './dto/list-events.query.js';
+import {
+  DEFAULT_LIST_EVENTS_QUERY,
+  ListEventsQuery,
+} from './dto/list-events.query.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { Page } from '../common/page.js';
 
@@ -23,10 +26,10 @@ export class EventsService {
 
   async findAll(query: ListEventsQuery = {}): Promise<Page<Event>> {
     const {
-      sort = 'startsAt',
-      order = 'asc',
-      page = 1,
-      pageSize = 10,
+      sort = DEFAULT_LIST_EVENTS_QUERY.sort,
+      order = DEFAULT_LIST_EVENTS_QUERY.order,
+      page = DEFAULT_LIST_EVENTS_QUERY.page,
+      pageSize = DEFAULT_LIST_EVENTS_QUERY.pageSize,
     } = query;
     const search = query.search?.trim();
     const where: Prisma.EventWhereInput = {
